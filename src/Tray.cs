@@ -134,6 +134,8 @@ namespace ZapretTray
         readonly object pidLock = new object();
         volatile HashSet<string> watchedExes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         volatile bool gamesDirty;
+        // Новый сервер у игры с "голосом напрямую": zapret надо перезапустить сразу, иначе первый матч на нём хрипит
+        volatile string directLearned;
         readonly HashSet<string> gamesRunning = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         readonly HashSet<string> gamesLearnedThisSession = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -2077,6 +2079,7 @@ namespace ZapretTray
             {
                 Logger.Write("игра " + g.Exe + ": новый адрес, порт " + port);
                 lock (gamesLearnedThisSession) gamesLearnedThisSession.Add(g.Exe);
+                if (g.Direct) directLearned = g.Exe;
                 gamesDirty = true;
             }
         }
@@ -2091,7 +2094,11 @@ namespace ZapretTray
                 {
                     if (!Util.IsGameServer(r.Item1, r.Item2)) continue;
                     g.LastServer = new System.Net.IPAddress(r.Item1).ToString();
-                    if (games.AddSubnet(g, Util.Subnet24(r.Item1))) gamesDirty = true;
+                    if (games.AddSubnet(g, Util.Subnet24(r.Item1)))
+                    {
+                        if (g.Direct) directLearned = g.Exe;
+                        gamesDirty = true;
+                    }
                 }
             }
         }
@@ -2102,8 +2109,18 @@ namespace ZapretTray
             {
                 gamesDirty = false;
                 foreach (var g in games.Games.ToList()) games.SaveSubnets(g);
-                // winws сам перечитывает изменившиеся списки - перезапуск посреди матча не нужен
                 ReapplyIpset();
+                // Игра с "голосом напрямую" зашла на новый сервер. Ждать, пока winws сам перечитает список, нельзя:
+                // это не проверено, а пока он обрабатывает сервер, голос хрипит. Перезапуск - пара секунд,
+                // открытые соединения не рвутся, а новые пакеты к серверу уже идут мимо zapret
+                var direct = directLearned;
+                if (direct != null)
+                {
+                    directLearned = null;
+                    Logger.Write("игра " + direct + ": новый сервер пускаю напрямую, перезапускаю zapret");
+                    lock (gamesLearnedThisSession) gamesLearnedThisSession.Remove(direct);
+                    RestartCurrent();
+                }
             }
 
             // Игра закрылась после того, как мы что-то добавили - перезапуск для надёжности, раз матча уже нет
