@@ -1250,6 +1250,8 @@ namespace ZapretTray
 
         static readonly Dictionary<string, Item[]> Notes = new Dictionary<string, Item[]>
         {
+            { "1.2", new[] {
+                new Item("games", Color.FromArgb(230, 126, 34), "Голос на новом сервере", "Для игры с «Голос и матч напрямую» zapret сразу применит новый адрес. Он может перезапуститься на пару секунд.") } },
             { "1.1", new[] {
                 new Item("settings", Color.FromArgb(96, 110, 140), "Настройки в одном месте", "Слева теперь только главное, остальное - в «Настройках»"),
                 new Item("list", Color.FromArgb(0, 150, 160), "Конфиг одним нажатием", "Нажми «Работает» вверху окна - откроется список конфигов"),
